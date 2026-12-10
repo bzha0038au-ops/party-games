@@ -1,72 +1,398 @@
 "use strict";
-const el=id=>document.getElementById(id);
 
-const shuffle=(xs,rng=Math.random)=>{const a=[...xs];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const take=(db,cat)=>cat==="mix"?Object.values(db).flat():db[cat];
-const newRound=(n,pair,rng=Math.random)=>{
-  const spy=Math.floor(rng()*n)+1, split=rng()<.5?pair:[pair[1],pair[0]];
-  return {n,spy,split,alive:Array.from({length:n},(_,i)=>i+1),current:1,phase:"deal",last:null};
-};
-function eliminate(round,p){
- if(!round.alive.includes(p))return;
- round.alive=round.alive.filter(x=>x!==p);
- round.last=p;
- round.phase=(p===round.spy||round.alive.length===2)?"result":"discuss";
+function shuffle(items, random = Math.random) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1));
+    [shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]];
+  }
+  return shuffled;
 }
-if(typeof module!=="undefined")module.exports={shuffle,take,newRound,eliminate};
-if(typeof document!=="undefined"){
-const gt=el("guess-tab"),st=el("spy-tab");
-function tab(which){const g=which==="guess";if(g&&round?.phase==="peek"){round.phase="deal";renderSpy()}gt.setAttribute("aria-selected",String(g));st.setAttribute("aria-selected",String(!g));gt.tabIndex=g?0:-1;st.tabIndex=g?-1:0;el("guess-panel").hidden=!g;el("spy-panel").hidden=g}
-gt.onclick=()=>tab("guess");st.onclick=()=>tab("spy");[gt,st].forEach(btn=>btn.onkeydown=e=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(e.key)){e.preventDefault();const g=e.key==="Home"||(e.key!=="End"&&btn===st);tab(g?"guess":"spy");(g?gt:st).focus()}});
-function options(db,pair){return '<option value="mix">全部混合（'+take(db,"mix").length+(pair?' 对':' 题')+'）</option>'+Object.keys(db).map(k=>'<option value="'+k+'">'+k+'（'+db[k].length+(pair?' 对':' 题')+'）</option>').join("")}
-el("guess-deck").innerHTML=options(BANK.guess,false);
-let bag=[], lastGuess=null, currentGuess=null, faceUp=false;
-const flip=el("guess-flip"), front=el("guess-word");
-const drawLabel=()=>{el("guess-left").textContent="这轮还剩 "+bag.length+" 题 · 抽完自动重洗"};
-function makeBag(){bag=shuffle(take(BANK.guess,el("guess-deck").value));if(bag.length>1&&bag.at(-1)===lastGuess)[bag[0],bag[bag.length-1]]=[bag.at(-1),bag[0]];}
-function nextCard(){
- if(!bag.length)makeBag();
- currentGuess=bag.pop();lastGuess=currentGuess;faceUp=false;
- flip.classList.add("skip-flip");
- flip.classList.remove("face-up");front.textContent="";front.setAttribute("aria-hidden","true");
- flip.setAttribute("aria-label","翻开猜词卡");
- void flip.offsetWidth;flip.classList.remove("skip-flip");drawLabel();
+
+const take = (bank, category) => category === "mix" ? Object.values(bank).flat() : bank[category];
+
+function newRound(count, pair, random = Math.random) {
+  const spy = Math.floor(random() * count) + 1;
+  const split = random() < .5 ? pair : [pair[1], pair[0]];
+  return { n: count, spy, split, alive: Array.from({ length: count }, (_, index) => index + 1), current: 1, phase: "deal", last: null };
 }
-function resetGuess(){lastGuess=null;makeBag();nextCard()}
-el("guess-deck").onchange=resetGuess;el("reset-guess").onclick=resetGuess;
-el("draw").onclick=nextCard;
-flip.onclick=()=>{
- if(faceUp)return;faceUp=true;
- front.textContent=currentGuess;front.removeAttribute("aria-hidden");flip.classList.add("face-up");flip.setAttribute("aria-label","题目："+currentGuess);
-};
-let round=null, config={n:3,cat:"mix"}, decks={};const box=el("spy-stage");
-function start(n,cat){config={n,cat};if(!decks[cat]?.length)decks[cat]=shuffle(take(BANK.spy,cat));round=newRound(n,decks[cat].pop());renderSpy()}
-function button(id,label,style="primary"){return '<button id="'+id+'" class="'+style+'" type="button">'+label+'</button>'}
-function on(id,fn){const x=el(id);if(x)x.onclick=fn}
-function renderSpy(){
- if(!round){
-  box.innerHTML='<p>同一部手机轮流看词。每人说一句线索，不许直接说出词。讨论后一起投票。</p><label class="field">人数<select id="spy-n">'+Array.from({length:8},(_,i)=>'<option value="'+(i+3)+'">'+(i+3)+' 人</option>').join("")+'</select></label><label class="field">题库<select id="spy-deck">'+options(BANK.spy,true)+'</select></label>'+button("start","开始发牌","primary solo")+'<p class="small">每局 1 位卧底。3 人局一轮定胜负；票数打平就再投。</p>';
-  el("spy-n").value=config.n;el("spy-deck").value=config.cat;on("start",()=>start(Number(el("spy-n").value),el("spy-deck").value));return;
- }
- if(round.phase==="deal"||round.phase==="peek"){
-  const peek=round.phase==="peek";
-  box.innerHTML='<div class="badge">'+round.current+' / '+round.n+' 号玩家</div><div class="card '+(peek?'spy-flip':'' )+'" aria-live="polite">'+(peek?round.split[round.current===round.spy?1:0]:"请把手机交给 "+round.current+" 号")+'</div><div class="actions">'+(peek?button("advance","盖住词卡并继续"):button("reveal","只有我看词"))+'</div><p class="small">'+(peek?"记住你的词。点按钮后再交给下一位。":"只有当前玩家能看屏幕。")+'</p>';
-  on("reveal",()=>{round.phase="peek";renderSpy()});
-  on("advance",()=>{if(round.current===round.n)round.phase="discuss";else{round.current++;round.phase="deal"}renderSpy()});
- }else if(round.phase==="discuss"){
-  box.innerHTML='<div class="badge">开始描述与讨论</div><p>'+(round.last?round.last+" 号已出局，卧底还在。":"所有玩家都已看词。")+' 依次描述自己的词，讨论后投出你们最怀疑的人。</p>'+button("vote","进入投票","primary solo");
-  on("vote",()=>{round.phase="vote";renderSpy()});
- }else if(round.phase==="vote"){
-  box.innerHTML='<div class="badge">投票</div><p>线下投票，选票数最高的人。如果平票，先再投一次。</p><div class="vote-grid">'+round.alive.map(i=>'<label><input name="suspect" type="radio" value="'+i+'"> '+i+' 号玩家</label>').join("")+'</div><div class="actions">'+button("eject","确认出局")+button("tie","平票重投","secondary")+'</div><p id="vote-msg" class="small error" aria-live="polite"></p>';
-  on("eject",()=>{const s=box.querySelector("input:checked");if(!s){el("vote-msg").textContent="先选一位玩家。";return}eliminate(round,Number(s.value));renderSpy()});
-  on("tie",()=>{const s=box.querySelector("input:checked");if(s)s.checked=false;el("vote-msg").textContent="请重新讨论并投票。"});
- }else{
-  const win=round.last===round.spy;
-  box.innerHTML='<div class="card">'+(win?"平民获胜":"卧底获胜")+'</div><p><strong>'+round.spy+' 号是卧底</strong><br>平民词：'+round.split[0]+'<br>卧底词：'+round.split[1]+'</p><div class="actions">'+button("again","再来一局")+button("settings","设置","secondary")+'</div>';
-  on("again",()=>start(config.n,config.cat));on("settings",()=>{round=null;renderSpy()});
- }
- if(round.phase!=="result"){box.insertAdjacentHTML("beforeend",button("quit","结束本局","secondary quit"));on("quit",()=>{if(confirm("结束这一局，回到设置？")){round=null;renderSpy()}})}
+
+function eliminate(round, player) {
+  if (!round.alive.includes(player)) return;
+  round.alive = round.alive.filter(number => number !== player);
+  round.last = player;
+  round.phase = player === round.spy || round.alive.length === 2 ? "result" : "discuss";
 }
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&round?.phase==="peek"){round.phase="deal";renderSpy()}});
-resetGuess();renderSpy();tab("guess");
+
+function makeDeck(items) {
+  let cards = [];
+  let last;
+  return {
+    reset() { cards = []; },
+    next() {
+      if (!cards.length) {
+        cards = shuffle(items);
+        if (cards.length > 1 && cards.at(-1) === last) {
+          const tail = cards.length - 1;
+          [cards[0], cards[tail]] = [cards[tail], cards[0]];
+        }
+      }
+      last = cards.pop();
+      return last;
+    }
+  };
+}
+
+if (typeof module !== "undefined") module.exports = { shuffle, take, newRound, eliminate, makeDeck };
+
+if (typeof document !== "undefined") {
+  const el = id => document.getElementById(id);
+  const speechStatus = el("speech-status");
+  const synth = window.speechSynthesis;
+  let speaking;
+
+  function stopSpeech() {
+    speaking = null;
+    synth?.cancel();
+    speechStatus.hidden = true;
+  }
+
+  function speak(word) {
+    stopSpeech();
+    if (!word) return;
+    const unavailable = () => {
+      speechStatus.textContent = "暂时无法朗读。请检查浏览器或设备的中文语音设置。";
+      speechStatus.hidden = false;
+    };
+    if (!synth || typeof window.SpeechSynthesisUtterance !== "function") {
+      unavailable();
+      return;
+    }
+    const voices = synth.getVoices();
+    const mandarin = voices.find(voice => /^zh[-_](CN|Hans)([-_]|$)/i.test(voice.lang))
+      || voices.find(voice => /^(zh[-_]TW|zh|cmn)$/i.test(voice.lang));
+    const message = new SpeechSynthesisUtterance(word);
+    message.lang = mandarin?.lang || "zh-CN";
+    if (mandarin) message.voice = mandarin;
+    message.rate = .85;
+    message.onerror = () => {
+      if (speaking === message) unavailable();
+    };
+    speaking = message;
+    synth.speak(message);
+  }
+
+  function pictureMarkup(word) {
+    const { columns, rows } = PICTURE_GRID;
+    return (PICTURES[word] || []).map(index => {
+      const x = index % columns * 100 / (columns - 1);
+      const y = Math.floor(index / columns) * 100 / (rows - 1);
+      const size = columns * 100 + "% " + rows * 100 + "%";
+      const position = x + "% " + y + "%";
+      return '<span class="picture-glyph" style="background-size:' + size +
+        ';background-position:' + position + '"></span>';
+    }).join("");
+  }
+
+  function setPicture(node, word) {
+    node.innerHTML = pictureMarkup(word);
+    node.hidden = !node.firstChild;
+    node.setAttribute("aria-hidden", "true");
+  }
+
+  const guessDeck = makeDeck(take(BANK.guess, "mix"));
+  const guessFlip = el("guess-flip");
+  const guessFace = el("guess-face");
+  const guessWord = el("guess-word");
+  const guessSpeak = el("guess-speak");
+  let currentGuess;
+
+  function nextGuess() {
+    stopSpeech();
+    currentGuess = guessDeck.next();
+    guessFlip.classList.add("skip-flip");
+    guessFlip.classList.remove("face-up");
+    guessFlip.setAttribute("aria-label", "翻开猜词卡");
+    guessFace.setAttribute("aria-hidden", "true");
+    guessWord.textContent = "";
+    setPicture(el("guess-picture"), "");
+    guessSpeak.hidden = true;
+    void guessFlip.offsetWidth;
+    guessFlip.classList.remove("skip-flip");
+  }
+
+  guessFlip.onclick = () => {
+    if (guessFlip.classList.contains("face-up")) return;
+    guessWord.textContent = currentGuess;
+    setPicture(el("guess-picture"), currentGuess);
+    guessFace.removeAttribute("aria-hidden");
+    guessFlip.setAttribute("aria-label", "题目：" + currentGuess);
+    guessFlip.classList.add("face-up");
+    guessSpeak.hidden = false;
+  };
+  guessSpeak.onclick = () => speak(guessWord.textContent);
+  el("draw").onclick = nextGuess;
+  el("reset-guess").onclick = () => {
+    guessDeck.reset();
+    nextGuess();
+  };
+
+  const spyDeck = makeDeck(take(BANK.spy, "mix"));
+  const spyStage = el("spy-stage");
+  const quitDialog = el("quit-dialog");
+  let personCount = 3;
+  let round = null;
+
+  function startSpy(count) {
+    personCount = count;
+    round = newRound(count, spyDeck.next());
+    renderSpy();
+  }
+
+  const button = (id, label, style = "primary") =>
+    '<button id="' + id + '" class="' + style + '" type="button">' + label + '</button>';
+  const choice = (name, value, label, checked = false) =>
+    '<label class="choice"><input type="radio" name="' + name + '" value="' + value + '"' +
+    (checked ? " checked" : "") + '><span>' + label + '</span></label>';
+
+  function closeSpyWord() {
+    if (round?.phase !== "peek") return;
+    round.phase = "deal";
+    renderSpy();
+  }
+
+  function renderSpy() {
+    stopSpeech();
+
+    if (!round) {
+      const people = Array.from({ length: 8 }, (_, index) => index + 3);
+      spyStage.innerHTML =
+        '<fieldset><legend>人数</legend><div class="choices">' +
+        people.map(count => choice("spy-n", count, count + " 人", count === personCount)).join("") +
+        '</div></fieldset><div class="actions">' + button("start", "开始发牌") + '</div>';
+      el("start").onclick = () => startSpy(Number(spyStage.querySelector('input[name="spy-n"]:checked').value));
+      return;
+    }
+
+    if (round.phase === "deal" || round.phase === "peek") {
+      const peek = round.phase === "peek";
+      const word = peek ? round.split[Number(round.current === round.spy)] : "";
+      const picture = pictureMarkup(word);
+      const content = peek
+        ? (picture ? '<span class="picture" aria-hidden="true">' + picture + '</span>' : "") +
+          '<span class="word">' + word + '</span>'
+        : "请把手机交给 " + round.current + " 号";
+      spyStage.innerHTML =
+        '<span class="round-label">' + round.current + " / " + round.n + ' 号玩家</span>' +
+        '<div class="prompt-card' + (peek ? ' spy-flip' : '') + '" aria-live="off">' + content + '</div>' +
+        '<div class="actions">' + (peek
+          ? button("advance", "盖牌并继续") + button("spy-speak", "戴耳机听词", "secondary speech-button")
+          : button("reveal", "只有我看词")) + '</div>';
+
+      if (peek) {
+        el("advance").onclick = () => {
+          if (round.current === round.n) {
+            round.phase = "discuss";
+          } else {
+            round.current++;
+            round.phase = "deal";
+          }
+          renderSpy();
+          el(round.phase === "deal" ? "reveal" : "vote").focus();
+        };
+        el("spy-speak").onclick = () => speak(word);
+      } else {
+        el("reveal").onclick = () => {
+          round.phase = "peek";
+          renderSpy();
+          el("advance").focus();
+        };
+      }
+    } else if (round.phase === "discuss") {
+      const update = round.last ? round.last + " 号已出局，卧底还在。 " : "";
+      spyStage.innerHTML =
+        '<p class="info">' + update + '依次描述自己的词，讨论后投票。</p>' +
+        '<div class="actions">' + button("vote", "进入投票") + '</div>';
+      el("vote").onclick = () => {
+        round.phase = "vote";
+        renderSpy();
+      };
+    } else if (round.phase === "vote") {
+      spyStage.innerHTML =
+        '<fieldset><legend>投票选出要出局的人</legend><div class="choices vote-choices">' +
+        round.alive.map(player => choice("suspect", player, player + " 号")).join("") +
+        '</div></fieldset><div class="actions">' + button("eject", "确认出局") +
+        button("tie", "平票重投", "secondary") + '</div><p class="info" id="vote-msg" role="status" hidden></p>';
+      const selected = () => spyStage.querySelector('input[name="suspect"]:checked');
+      const voteMessage = text => {
+        el("vote-msg").textContent = text;
+        el("vote-msg").hidden = false;
+      };
+      el("eject").onclick = () => {
+        const voted = selected();
+        if (!voted) {
+          voteMessage("先选一位玩家。");
+          return;
+        }
+        eliminate(round, Number(voted.value));
+        renderSpy();
+      };
+      el("tie").onclick = () => {
+        const voted = selected();
+        if (voted) voted.checked = false;
+        voteMessage("请重新讨论并投票。");
+      };
+    } else {
+      const winner = round.last === round.spy ? "平民获胜" : "卧底获胜";
+      spyStage.innerHTML =
+        '<div class="prompt-card word">' + winner + '</div><p class="info"><strong>' + round.spy +
+        ' 号是卧底</strong><br>平民词：' + round.split[0] + '<br>卧底词：' + round.split[1] +
+        '</p><div class="actions">' + button("again", "再来一局") + button("settings", "设置", "secondary") + '</div>';
+      el("again").onclick = () => startSpy(personCount);
+      el("settings").onclick = () => {
+        round = null;
+        renderSpy();
+      };
+    }
+
+    if (round.phase !== "result") {
+      spyStage.insertAdjacentHTML("beforeend", button("quit", "结束本局", "quiet"));
+      el("quit").onclick = () => {
+        stopSpeech();
+        closeSpyWord();
+        quitDialog.returnValue = "";
+        quitDialog.showModal();
+      };
+    }
+  }
+
+  quitDialog.addEventListener("close", () => {
+    if (quitDialog.returnValue === "quit") {
+      round = null;
+      renderSpy();
+      el("start").focus();
+    } else {
+      el("quit")?.focus();
+    }
+  });
+
+  const sketchDeck = makeDeck(SKETCH_WORDS);
+  const sketchFace = el("sketch-face");
+  const sketchWord = el("sketch-word");
+  const sketchSpeak = el("sketch-speak");
+  const sketchToggle = el("sketch-toggle");
+  const canvas = el("sketch-canvas");
+  const pen = canvas.getContext("2d");
+  let secretSketch;
+  let drawingPointer = null;
+
+  function showSketchWord(show) {
+    stopSpeech();
+    sketchFace.hidden = !show;
+    sketchSpeak.hidden = !show;
+    sketchToggle.textContent = show ? "藏起题目" : "画的人看题";
+    sketchWord.textContent = show ? secretSketch : "";
+    setPicture(el("sketch-picture"), show ? secretSketch : "");
+  }
+
+  function clearSketch() {
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    el("sketch-hint").hidden = false;
+  }
+
+  function point(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return [
+      (event.clientX - bounds.left) * canvas.width / bounds.width,
+      (event.clientY - bounds.top) * canvas.height / bounds.height
+    ];
+  }
+
+  pen.lineWidth = 7;
+  pen.lineCap = "round";
+  pen.lineJoin = "round";
+  pen.strokeStyle = "#000";
+  pen.fillStyle = "#000";
+  canvas.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0 || drawingPointer !== null) return;
+    const [x, y] = point(event);
+    drawingPointer = event.pointerId;
+    canvas.setPointerCapture(event.pointerId);
+    el("sketch-hint").hidden = true;
+    pen.beginPath();
+    pen.arc(x, y, pen.lineWidth / 2, 0, 2 * Math.PI);
+    pen.fill();
+    pen.beginPath();
+    pen.moveTo(x, y);
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (event.pointerId !== drawingPointer) return;
+    const [x, y] = point(event);
+    pen.lineTo(x, y);
+    pen.stroke();
+    pen.beginPath();
+    pen.moveTo(x, y);
+  });
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    canvas.addEventListener(name, event => {
+      if (event.pointerId === drawingPointer) drawingPointer = null;
+    });
+  }
+
+  function nextSketch() {
+    secretSketch = sketchDeck.next();
+    showSketchWord(false);
+    clearSketch();
+  }
+
+  sketchToggle.onclick = () => showSketchWord(sketchFace.hidden);
+  sketchSpeak.onclick = () => speak(sketchWord.textContent);
+  el("sketch-next").onclick = nextSketch;
+  el("sketch-clear").onclick = clearSketch;
+
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  let activeTab = 0;
+
+  function selectTab(index) {
+    if (index === activeTab) return;
+    stopSpeech();
+    if (activeTab === 1) closeSpyWord();
+    if (activeTab === 2) showSketchWord(false);
+    activeTab = index;
+    tabs.forEach((tab, position) => {
+      const selected = position === index;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      el(tab.getAttribute("aria-controls")).hidden = !selected;
+    });
+    window.scrollTo(0, 0);
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.onclick = () => selectTab(index);
+    tab.onkeydown = event => {
+      let next;
+      switch (event.key) {
+        case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
+        case "ArrowRight": next = (index + 1) % tabs.length; break;
+        case "Home": next = 0; break;
+        case "End": next = tabs.length - 1; break;
+        default: return;
+      }
+      event.preventDefault();
+      selectTab(next);
+      tabs[next].focus();
+    };
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    stopSpeech();
+    closeSpyWord();
+    if (activeTab === 2) showSketchWord(false);
+  });
+
+  nextGuess();
+  renderSpy();
+  nextSketch();
 }

@@ -146,7 +146,7 @@ button:active, .primary, .choice input:checked + span {
   display: block;
   width: clamp(3.5rem, 21vw, 6.5rem);
   aspect-ratio: 1;
-  background-image: url("pictures.png");
+  background-image: url("pictures.png?v=6");
   background-repeat: no-repeat;
 }
 
@@ -190,6 +190,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   line-height: 1;
 }
 #sketch-finished { font-size: 1.05rem; font-weight: 750; }
+#sketch-clock[hidden] + #sketch-finished { font-size: clamp(1.8rem, 7vw, 3.2rem); }
 
 .speech-button { position: relative; padding-inline-start: 2.2rem; }
 .speech-button::before, .speech-button::after {

@@ -276,7 +276,6 @@ if (typeof document !== "undefined") {
     }
   });
 
-  const sketchDeck = makeDeck(SKETCH_WORDS);
   const sketchFace = el("sketch-face");
   const sketchWord = el("sketch-word");
   const sketchPicture = el("sketch-picture");
@@ -286,11 +285,38 @@ if (typeof document !== "undefined") {
   const sketchTimer = el("sketch-timer");
   const sketchClock = el("sketch-clock");
   const sketchFinished = el("sketch-finished");
+  const sketchSolved = el("sketch-solved");
   const sketchNext = el("sketch-next");
+  const sketchShuffle = el("sketch-shuffle");
   const sketchDuration = 60_000;
-  let secretSketch;
+  const sketchStorageKey = "party-games.paper-deck";
+  const sketchTerms = new Set(SKETCH_WORDS);
+  let sketchDeck = loadSketchDeck();
   let sketchDeadline = 0;
   let sketchInterval;
+
+  function loadSketchDeck() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(sketchStorageKey));
+      if (Array.isArray(saved?.cards) && saved.cards.length === SKETCH_WORDS.length &&
+          new Set(saved.cards).size === sketchTerms.size &&
+          saved.cards.every(word => sketchTerms.has(word)) &&
+          Number.isInteger(saved.index) && saved.index >= 0 && saved.index <= saved.cards.length) {
+        return saved;
+      }
+    } catch {
+      // Storage can be unavailable in some browsers. The current page can still play.
+    }
+    return { cards: shuffle(SKETCH_WORDS), index: 0 };
+  }
+
+  function storeSketchDeck() {
+    try {
+      sessionStorage.setItem(sketchStorageKey, JSON.stringify(sketchDeck));
+    } catch {
+      // Keep playing with the in-memory deck if the browser blocks storage.
+    }
+  }
 
   function hideSketchWord() {
     if (sketchFace.hidden) return;
@@ -303,33 +329,49 @@ if (typeof document !== "undefined") {
     sketchToggle.hidden = Boolean(sketchDeadline);
   }
 
+  function finishSketch(solved) {
+    clearInterval(sketchInterval);
+    sketchDeadline = 0;
+    sketchClock.hidden = solved;
+    sketchFinished.textContent = solved ? "猜中了" : "时间到";
+    sketchFinished.hidden = false;
+    sketchSolved.hidden = true;
+    sketchNext.hidden = false;
+    sketchShuffle.hidden = false;
+  }
+
   function updateSketchTimer() {
     const seconds = Math.max(0, Math.ceil((sketchDeadline - Date.now()) / 1000));
     const display = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     if (sketchClock.textContent !== display) sketchClock.textContent = display;
-    if (seconds > 0) return;
-    clearInterval(sketchInterval);
-    sketchFinished.hidden = false;
-    sketchNext.hidden = false;
+    if (seconds === 0) finishSketch(false);
   }
 
-  function nextSketch() {
+  function prepareSketch() {
     clearInterval(sketchInterval);
     sketchDeadline = 0;
-    secretSketch = sketchDeck.next();
-    sketchTimer.hidden = true;
-    sketchFinished.hidden = true;
+    hideSketchWord();
+    const exhausted = sketchDeck.index === sketchDeck.cards.length;
+    sketchTimer.hidden = !exhausted;
+    sketchClock.hidden = exhausted;
+    sketchFinished.hidden = !exhausted;
+    sketchFinished.textContent = exhausted ? "这轮题目已用完" : "";
+    sketchSolved.hidden = true;
     sketchNext.hidden = true;
-    sketchToggle.hidden = false;
+    sketchShuffle.hidden = false;
+    sketchShuffle.classList.toggle("primary", exhausted);
+    sketchToggle.hidden = exhausted;
   }
 
   sketchToggle.onclick = () => {
+    const word = sketchDeck.cards[sketchDeck.index];
+    if (!word || sketchDeadline) return;
     sketchToggle.hidden = true;
     sketchFace.hidden = false;
     sketchStart.hidden = false;
     sketchSpeak.hidden = false;
-    sketchWord.textContent = secretSketch;
-    setPicture(sketchPicture, secretSketch);
+    sketchWord.textContent = word;
+    setPicture(sketchPicture, word);
     sketchStart.focus();
   };
   sketchSpeak.onclick = () => speak(sketchWord.textContent);
@@ -339,11 +381,32 @@ if (typeof document !== "undefined") {
     hideSketchWord();
     updateSketchTimer();
     sketchTimer.hidden = false;
+    sketchClock.hidden = false;
+    sketchSolved.hidden = false;
+    sketchShuffle.hidden = true;
     sketchTimer.focus();
     sketchInterval = setInterval(updateSketchTimer, 200);
   };
+  sketchSolved.onclick = () => {
+    if (!sketchDeadline) return;
+    finishSketch(true);
+    sketchNext.focus();
+  };
   sketchNext.onclick = () => {
-    nextSketch();
+    if (sketchNext.hidden) return;
+    sketchDeck.index++;
+    storeSketchDeck();
+    prepareSketch();
+    (sketchToggle.hidden ? sketchShuffle : sketchToggle).focus();
+  };
+  sketchShuffle.onclick = () => {
+    if (sketchDeadline) return;
+    const shown = sketchDeck.cards[Math.min(sketchDeck.index, sketchDeck.cards.length - 1)];
+    const shuffled = shuffle(SKETCH_WORDS);
+    if (shuffled[0] === shown) [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+    sketchDeck = { cards: shuffled, index: 0 };
+    storeSketchDeck();
+    prepareSketch();
     sketchToggle.focus();
   };
 
@@ -394,5 +457,6 @@ if (typeof document !== "undefined") {
 
   nextGuess();
   renderSpy();
-  nextSketch();
+  storeSketchDeck();
+  prepareSketch();
 }

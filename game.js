@@ -11,17 +11,31 @@ function shuffle(items, random = Math.random) {
 
 const take = (bank, category) => category === "mix" ? Object.values(bank).flat() : bank[category];
 
-function newRound(count, pair, random = Math.random) {
-  const spy = Math.floor(random() * count) + 1;
+function maxSpies(count) {
+  if (count >= 8) return 3;
+  if (count >= 5) return 2;
+  return 1;
+}
+
+function newRound(count, pair, random = Math.random, spyCount = 1) {
+  const players = Array.from({ length: count }, (_, index) => index + 1);
+  const unassigned = [...players];
+  const slots = Math.max(1, Math.min(spyCount, maxSpies(count)));
+  const spies = Array.from({ length: slots }, () => {
+    const index = Math.floor(random() * unassigned.length);
+    return unassigned.splice(index, 1)[0];
+  }).sort((first, second) => first - second);
   const split = random() < .5 ? pair : [pair[1], pair[0]];
-  return { n: count, spy, split, alive: Array.from({ length: count }, (_, index) => index + 1), current: 1, phase: "deal", last: null };
+  return { n: count, spies, split, alive: players, current: 1, phase: "deal", last: null };
 }
 
 function eliminate(round, player) {
   if (!round.alive.includes(player)) return;
   round.alive = round.alive.filter(number => number !== player);
   round.last = player;
-  round.phase = player === round.spy || round.alive.length === 2 ? "result" : "discuss";
+  const spiesLeft = round.alive.filter(number => round.spies.includes(number)).length;
+  const civiliansLeft = round.alive.length - spiesLeft;
+  round.phase = spiesLeft === 0 || spiesLeft >= civiliansLeft ? "result" : "discuss";
 }
 
 function makeDeck(items) {
@@ -43,7 +57,7 @@ function makeDeck(items) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { shuffle, take, newRound, eliminate, makeDeck };
+if (typeof module !== "undefined") module.exports = { shuffle, take, maxSpies, newRound, eliminate, makeDeck };
 
 if (typeof document !== "undefined") {
   const el = id => document.getElementById(id);
@@ -141,11 +155,11 @@ if (typeof document !== "undefined") {
   const spyStage = el("spy-stage");
   const quitDialog = el("quit-dialog");
   let personCount = 3;
+  let spyCount = 1;
   let round = null;
 
-  function startSpy(count) {
-    personCount = count;
-    round = newRound(count, spyDeck.next());
+  function startSpy() {
+    round = newRound(personCount, spyDeck.next(), Math.random, spyCount);
     renderSpy();
   }
 
@@ -154,6 +168,16 @@ if (typeof document !== "undefined") {
   const choice = (name, value, label, checked = false) =>
     '<label class="choice"><input type="radio" name="' + name + '" value="' + value + '"' +
     (checked ? " checked" : "") + '><span>' + label + '</span></label>';
+
+  function renderSpyOptions() {
+    const limit = maxSpies(personCount);
+    spyCount = Math.min(spyCount, limit);
+    el("spy-roles").hidden = limit === 1;
+    el("spy-role-choices").innerHTML = Array.from({ length: limit }, (_, index) => {
+      const count = index + 1;
+      return choice("spy-count", count, count + " 位", count === spyCount);
+    }).join("");
+  }
 
   function closeSpyWord() {
     if (round?.phase !== "peek") return;
@@ -169,14 +193,24 @@ if (typeof document !== "undefined") {
       spyStage.innerHTML =
         '<fieldset><legend>人数</legend><div class="choices">' +
         people.map(count => choice("spy-n", count, count + " 人", count === personCount)).join("") +
-        '</div></fieldset><div class="actions">' + button("start", "开始发牌") + '</div>';
-      el("start").onclick = () => startSpy(Number(spyStage.querySelector('input[name="spy-n"]:checked').value));
+        '</div></fieldset><fieldset id="spy-roles"><legend>卧底人数</legend>' +
+        '<div class="choices role-choices" id="spy-role-choices"></div></fieldset>' +
+        '<div class="actions">' + button("start", "开始发牌") + '</div>';
+      el("start").onclick = startSpy;
+      spyStage.querySelector('fieldset').onchange = event => {
+        personCount = Number(event.target.value);
+        renderSpyOptions();
+      };
+      el("spy-role-choices").onchange = event => {
+        spyCount = Number(event.target.value);
+      };
+      renderSpyOptions();
       return;
     }
 
     if (round.phase === "deal" || round.phase === "peek") {
       const peek = round.phase === "peek";
-      const word = peek ? round.split[Number(round.current === round.spy)] : "";
+      const word = peek ? round.split[Number(round.spies.includes(round.current))] : "";
       const picture = pictureMarkup(word);
       const content = peek
         ? (picture ? '<span class="picture" aria-hidden="true">' + picture + '</span>' : "") +
@@ -243,12 +277,13 @@ if (typeof document !== "undefined") {
         voteMessage("请重新讨论并投票。");
       };
     } else {
-      const winner = round.last === round.spy ? "平民获胜" : "卧底获胜";
+      const survivingSpy = round.alive.some(player => round.spies.includes(player));
+      const winner = survivingSpy ? "卧底获胜" : "平民获胜";
       spyStage.innerHTML =
-        '<div class="prompt-card word">' + winner + '</div><p class="info"><strong>' + round.spy +
+        '<div class="prompt-card word">' + winner + '</div><p class="info"><strong>' + round.spies.join("、") +
         ' 号是卧底</strong><br>平民词：' + round.split[0] + '<br>卧底词：' + round.split[1] +
         '</p><div class="actions">' + button("again", "再来一局") + button("settings", "设置", "secondary") + '</div>';
-      el("again").onclick = () => startSpy(personCount);
+      el("again").onclick = startSpy;
       el("settings").onclick = () => {
         round = null;
         renderSpy();

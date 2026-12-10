@@ -146,7 +146,7 @@ button:active, .primary, .choice input:checked + span {
   display: block;
   width: clamp(3.5rem, 21vw, 6.5rem);
   aspect-ratio: 1;
-  background-image: url("pictures.png?v=6");
+  background-image: url("pictures.png?v=8");
   background-repeat: no-repeat;
 }
 
@@ -168,6 +168,8 @@ button:active, .primary, .choice input:checked + span {
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
 .vote-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#spy-roles { margin-top: .85rem; }
+.role-choices { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 
 .choice { position: relative; }
 .choice input { position: absolute; inline-size: 1px; block-size: 1px; clip-path: inset(50%); }

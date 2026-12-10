@@ -14,7 +14,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
 ::selection { background: var(--ink); color: var(--paper); }
 
 body {
@@ -55,7 +55,7 @@ button, .choice span {
   line-height: 1.25;
   text-align: center;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: pan-y;
 }
 
 button:focus-visible, .choice input:focus-visible + span {

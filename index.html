@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>聚会开局</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script src="words.js?v=3" defer></script>
-  <script src="game.js?v=3" defer></script>
+  <script src="game.js?v=4" defer></script>
 </head>
 <body>
   <main>
@@ -39,23 +39,19 @@
 
     <section id="sketch-panel" role="tabpanel" aria-labelledby="sketch-tab" hidden>
       <h1>你画我猜</h1>
-      <div class="sketch-prompt">
-        <div class="private-word" id="sketch-face" hidden>
-          <span class="picture" id="sketch-picture" hidden></span>
-          <strong id="sketch-word"></strong>
-        </div>
-        <div class="actions">
-          <button id="sketch-toggle" class="primary" type="button">画的人看题</button>
-          <button id="sketch-speak" class="speech-button" type="button" hidden>戴耳机听题</button>
-        </div>
+      <button id="sketch-toggle" class="prompt-card sketch-reveal primary" type="button">看题</button>
+      <div class="prompt-card sketch-prompt" id="sketch-face" hidden>
+        <span class="picture" id="sketch-picture" hidden></span>
+        <strong class="word" id="sketch-word"></strong>
       </div>
-      <div class="canvas-frame">
-        <canvas id="sketch-canvas" width="720" height="480" aria-label="用手指或鼠标画图"></canvas>
-        <span id="sketch-hint" aria-hidden="true">在这里画</span>
+      <div class="prompt-card sketch-prompt" id="sketch-timer" tabindex="-1" hidden>
+        <p id="sketch-clock" role="timer" aria-label="剩余时间">1:00</p>
+        <p id="sketch-finished" role="status" hidden>时间到</p>
       </div>
       <div class="actions">
-        <button id="sketch-next" class="primary" type="button">下一个</button>
-        <button id="sketch-clear" type="button">清空画板</button>
+        <button id="sketch-start" class="primary" type="button" hidden>开始画</button>
+        <button id="sketch-speak" class="speech-button" type="button" hidden>戴耳机听题</button>
+        <button id="sketch-next" class="primary" type="button" hidden>下一题</button>
       </div>
     </section>
 

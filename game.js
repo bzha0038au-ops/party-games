@@ -279,76 +279,73 @@ if (typeof document !== "undefined") {
   const sketchDeck = makeDeck(SKETCH_WORDS);
   const sketchFace = el("sketch-face");
   const sketchWord = el("sketch-word");
+  const sketchPicture = el("sketch-picture");
   const sketchSpeak = el("sketch-speak");
   const sketchToggle = el("sketch-toggle");
-  const canvas = el("sketch-canvas");
-  const pen = canvas.getContext("2d");
+  const sketchStart = el("sketch-start");
+  const sketchTimer = el("sketch-timer");
+  const sketchClock = el("sketch-clock");
+  const sketchFinished = el("sketch-finished");
+  const sketchNext = el("sketch-next");
+  const sketchDuration = 60_000;
   let secretSketch;
-  let drawingPointer = null;
+  let sketchDeadline = 0;
+  let sketchInterval;
 
-  function showSketchWord(show) {
+  function hideSketchWord() {
+    if (sketchFace.hidden) return;
     stopSpeech();
-    sketchFace.hidden = !show;
-    sketchSpeak.hidden = !show;
-    sketchToggle.textContent = show ? "藏起题目" : "画的人看题";
-    sketchWord.textContent = show ? secretSketch : "";
-    setPicture(el("sketch-picture"), show ? secretSketch : "");
+    sketchFace.hidden = true;
+    sketchStart.hidden = true;
+    sketchSpeak.hidden = true;
+    sketchWord.textContent = "";
+    setPicture(sketchPicture, "");
+    sketchToggle.hidden = Boolean(sketchDeadline);
   }
 
-  function clearSketch() {
-    pen.clearRect(0, 0, canvas.width, canvas.height);
-    el("sketch-hint").hidden = false;
-  }
-
-  function point(event) {
-    const bounds = canvas.getBoundingClientRect();
-    return [
-      (event.clientX - bounds.left) * canvas.width / bounds.width,
-      (event.clientY - bounds.top) * canvas.height / bounds.height
-    ];
-  }
-
-  pen.lineWidth = 7;
-  pen.lineCap = "round";
-  pen.lineJoin = "round";
-  pen.strokeStyle = "#000";
-  pen.fillStyle = "#000";
-  canvas.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || event.button !== 0 || drawingPointer !== null) return;
-    const [x, y] = point(event);
-    drawingPointer = event.pointerId;
-    canvas.setPointerCapture(event.pointerId);
-    el("sketch-hint").hidden = true;
-    pen.beginPath();
-    pen.arc(x, y, pen.lineWidth / 2, 0, 2 * Math.PI);
-    pen.fill();
-    pen.beginPath();
-    pen.moveTo(x, y);
-  });
-  canvas.addEventListener("pointermove", event => {
-    if (event.pointerId !== drawingPointer) return;
-    const [x, y] = point(event);
-    pen.lineTo(x, y);
-    pen.stroke();
-    pen.beginPath();
-    pen.moveTo(x, y);
-  });
-  for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    canvas.addEventListener(name, event => {
-      if (event.pointerId === drawingPointer) drawingPointer = null;
-    });
+  function updateSketchTimer() {
+    const seconds = Math.max(0, Math.ceil((sketchDeadline - Date.now()) / 1000));
+    const display = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    if (sketchClock.textContent !== display) sketchClock.textContent = display;
+    if (seconds > 0) return;
+    clearInterval(sketchInterval);
+    sketchFinished.hidden = false;
+    sketchNext.hidden = false;
   }
 
   function nextSketch() {
+    clearInterval(sketchInterval);
+    sketchDeadline = 0;
     secretSketch = sketchDeck.next();
-    showSketchWord(false);
-    clearSketch();
+    sketchTimer.hidden = true;
+    sketchFinished.hidden = true;
+    sketchNext.hidden = true;
+    sketchToggle.hidden = false;
   }
 
-  sketchToggle.onclick = () => showSketchWord(sketchFace.hidden);
+  sketchToggle.onclick = () => {
+    sketchToggle.hidden = true;
+    sketchFace.hidden = false;
+    sketchStart.hidden = false;
+    sketchSpeak.hidden = false;
+    sketchWord.textContent = secretSketch;
+    setPicture(sketchPicture, secretSketch);
+    sketchStart.focus();
+  };
   sketchSpeak.onclick = () => speak(sketchWord.textContent);
-  el("sketch-next").onclick = nextSketch;
-  el("sketch-clear").onclick = clearSketch;
+  sketchStart.onclick = () => {
+    if (sketchFace.hidden || sketchDeadline) return;
+    sketchDeadline = Date.now() + sketchDuration;
+    hideSketchWord();
+    updateSketchTimer();
+    sketchTimer.hidden = false;
+    sketchTimer.focus();
+    sketchInterval = setInterval(updateSketchTimer, 200);
+  };
+  sketchNext.onclick = () => {
+    nextSketch();
+    sketchToggle.focus();
+  };
 
   const tabs = [...document.querySelectorAll('[role="tab"]')];
   let activeTab = 0;
@@ -357,7 +354,7 @@ if (typeof document !== "undefined") {
     if (index === activeTab) return;
     stopSpeech();
     if (activeTab === 1) closeSpyWord();
-    if (activeTab === 2) showSketchWord(false);
+    if (activeTab === 2) hideSketchWord();
     activeTab = index;
     tabs.forEach((tab, position) => {
       const selected = position === index;
@@ -386,10 +383,13 @@ if (typeof document !== "undefined") {
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) return;
+    if (!document.hidden) {
+      if (sketchDeadline) updateSketchTimer();
+      return;
+    }
     stopSpeech();
     closeSpyWord();
-    if (activeTab === 2) showSketchWord(false);
+    if (activeTab === 2) hideSketchWord();
   });
 
   nextGuess();

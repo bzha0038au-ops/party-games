@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>聚会开局｜猜猜我是谁 · 谁是卧底</title>
+<link rel="stylesheet" href="style.css"><script src="words.js" defer></script><script src="game.js" defer></script>
+</head>
+<body>
+<main>
+<header><div class="eyebrow">一部手机 · 面对面玩</div><h1>聚会开局</h1></header>
+<section id="guess-panel" role="tabpanel" aria-labelledby="guess-tab">
+<h2>猜猜我是谁</h2><p>手机贴额头，让朋友比划或描述。自己别偷看！</p>
+<label class="field">题库<select id="guess-deck" aria-label="猜词题库"></select></label>
+<button class="flip-card guess-card" id="guess-flip" type="button" aria-label="翻开猜词卡"><span class="card-inner"><span class="card-side card-back" aria-hidden="true"><span class="card-mini">猜猜我是谁</span><span class="question-mark">?</span><span class="card-mini">点一下翻牌</span></span><span class="card-side card-front" id="guess-word" aria-live="polite" aria-hidden="true"></span></span></button>
+<div class="actions"><button id="draw" class="primary">下一个</button><button id="reset-guess" class="secondary">重洗</button></div>
+<p id="guess-left" class="small"></p>
+</section>
+<section id="spy-panel" role="tabpanel" aria-labelledby="spy-tab" hidden>
+<h2>谁是卧底</h2><div id="spy-stage"></div>
+</section>
+<details id="sources"><summary>题库参考</summary><p>2026 热词参考<a href="https://static.nfnews.com/content/202612/01/c13041632.html">《咬文嚼字》榜单报道</a>与<a href="https://www.tatools.cn/meme-dictionary">网络热梗词典</a>。玩法和分类参考<a href="https://charades.games/zh-hans/phone-on-forehead">额头猜词</a>及<a href="https://www.ishindenshin.app/zh/guide/undercover-word-list/">卧底词库指南</a>，另搭配日常词和适合描述的自编词对。</p></details>
+</main>
+<nav class="tabs" role="tablist" aria-label="选择游戏"><button id="guess-tab" type="button" role="tab" aria-selected="true" aria-controls="guess-panel">猜猜我是谁</button><button id="spy-tab" type="button" role="tab" aria-selected="false" aria-controls="spy-panel">谁是卧底</button></nav>
+</body></html>
